@@ -9,6 +9,9 @@
 .env.production
 !.env.example
 
+/storage/
+storage/
+/storage
 # ==========================================
 # 2. Python (Backend & Emulator)
 # ==========================================

@@ -1,0 +1,106 @@
+# 1. 영구 볼륨 (PV) - worker-1 전용
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: calc-pv
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/calc-data" # worker-1에 만든 폴더
+---
+# 2. 볼륨 요청 (PVC)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: calc-pvc
+spec:
+  storageClassName: manual
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 3. 백엔드 배포 (Process) - worker-1에 고정
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: calc-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: calc-backend
+  template:
+    metadata:
+      labels:
+        app: calc-backend
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker-1 # 반드시 worker-1에 배포
+      containers:
+        - name: backend
+          image: 192.168.1.101:32000/calc-backend:v3
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: storage-volume
+              mountPath: /app/storage
+      volumes:
+        - name: storage-volume
+          persistentVolumeClaim:
+            claimName: calc-pvc
+---
+# 4. 백엔드 서비스 (ClusterIP) - 프론트엔드가 접속할 주소
+apiVersion: v1
+kind: Service
+metadata:
+  name: calc-backend-svc
+spec:
+  type: NodePort # <--- 추가
+  selector:
+    app: calc-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 31001 # <--- 외부 접근용 포트 지정
+---
+# 5. 프론트엔드 배포 (GUI) - worker-2에 배치
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: calc-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: calc-frontend
+  template:
+    metadata:
+      labels:
+        app: calc-frontend
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker-2 # 자원 분산을 위해 worker-2에 배포
+      containers:
+        - name: frontend
+          image: 192.168.1.101:32000/calc-frontend:v4
+          imagePullPolicy: IfNotPresent
+---
+# 6. 프론트엔드 서비스 (NodePort) - 사용자가 접속할 외부 포트
+apiVersion: v1
+kind: Service
+metadata:
+  name: calc-frontend-svc
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local #다른 worker에서 접속 불가하도록 설정
+  selector:
+    app: calc-frontend
+  ports:
+    - port: 80
+      targetPort: 3000
+      nodePort: 31000 # 이전과 동일하게 31000번 포트 유지

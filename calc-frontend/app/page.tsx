@@ -2,20 +2,33 @@
 
 import { useState, useEffect } from "react";
 
+//const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL = "http://192.168.1.101:31001";
+
 export default function CalculatorPage() {
   const [num1, setNum1] = useState("");
   const [num2, setNum2] = useState("");
   const [result, setResult] = useState<string | null>(null);
-  const [history, setHistory] = useState<string[]>([]);
+  const [historyFile, setHistoryFile] = useState<string[]>([]);
+  const [historyDB, setHistoryDB] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   // 계산 이력을 가져오는 함수
+  // 파일과 DB에서 각각 이력을 가져오는 함수
   const fetchHistory = async () => {
     try {
-      const response = await fetch("http://localhost:8000/history");
-      if (response.ok) {
-        const data = await response.json();
-        setHistory(data.history);
+      // 1. 파일 이력 (history1) 호출
+      const resFile = await fetch(`${API_BASE_URL}/history`);
+      if (resFile.ok) {
+        const dataFile = await resFile.json();
+        setHistoryFile(dataFile.history);
+      }
+
+      // 2. DB 이력 (history2) 호출
+      const resDB = await fetch(`${API_BASE_URL}/history2`);
+      if (resDB.ok) {
+        const dataDB = await resDB.json();
+        setHistoryDB(dataDB.history);
       }
     } catch (error) {
       console.error("이력을 불러오는데 실패했습니다:", error);
@@ -32,7 +45,7 @@ export default function CalculatorPage() {
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:8000/calculate", {
+      const response = await fetch(`${API_BASE_URL}/calculate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -95,27 +108,59 @@ export default function CalculatorPage() {
         </div>
       </div>
 
-      {/* 계산 이력 리스트 영역 */}
-      <div className="bg-white p-6 rounded-xl shadow-md w-full max-w-md">
-        <h2 className="text-lg font-semibold mb-4 text-gray-700 border-b pb-2">
-          최근 계산 기록 (File Storage)
-        </h2>
-        <ul className="space-y-2">
-          {history.length > 0 ? (
-            history.map((item, index) => (
-              <li
-                key={index}
-                className="text-sm text-gray-600 bg-gray-50 p-2 rounded border-l-4 border-blue-400"
-              >
-                {item}
+      {/* 이력 표출 영역 (좌: 파일 / 우: DB) */}
+      <div className="flex flex-col md:flex-row gap-6 w-full max-w-4xl">
+        {/* 파일 이력 컨테이너 */}
+        <div className="flex-1 bg-white p-6 rounded-xl shadow-md border-t-4 border-green-500">
+          <h2 className="text-lg font-semibold mb-4 text-gray-700 flex justify-between">
+            <span>📄 파일 저장소 (PV)</span>
+            <span className="text-sm font-normal text-gray-400 bg-gray-100 px-2 py-1 rounded">
+              /history
+            </span>
+          </h2>
+          <ul className="space-y-2">
+            {historyFile.length > 0 ? (
+              historyFile.map((item, index) => (
+                <li
+                  key={index}
+                  className="text-sm text-gray-600 bg-gray-50 p-2 rounded"
+                >
+                  {item}
+                </li>
+              ))
+            ) : (
+              <li className="text-sm text-gray-400 text-center">
+                기록이 없습니다.
               </li>
-            ))
-          ) : (
-            <li className="text-sm text-gray-400 text-center">
-              기록이 없습니다.
-            </li>
-          )}
-        </ul>
+            )}
+          </ul>
+        </div>
+
+        {/* DB 이력 컨테이너 */}
+        <div className="flex-1 bg-white p-6 rounded-xl shadow-md border-t-4 border-blue-500">
+          <h2 className="text-lg font-semibold mb-4 text-gray-700 flex justify-between">
+            <span>🐘 PostgreSQL (DB)</span>
+            <span className="text-sm font-normal text-gray-400 bg-gray-100 px-2 py-1 rounded">
+              /history2
+            </span>
+          </h2>
+          <ul className="space-y-2">
+            {historyDB.length > 0 ? (
+              historyDB.map((item, index) => (
+                <li
+                  key={index}
+                  className="text-sm text-gray-600 bg-gray-50 p-2 rounded"
+                >
+                  {item}
+                </li>
+              ))
+            ) : (
+              <li className="text-sm text-gray-400 text-center">
+                기록이 없습니다.
+              </li>
+            )}
+          </ul>
+        </div>
       </div>
     </div>
   );
