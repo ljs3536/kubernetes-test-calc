@@ -1,0 +1,9 @@
+1. Local환경에서 postgres 컨테이너 실행
+docker run -d --name local-postgres -p 5432:5432 -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=password123 -e POSTGRES_DB=calc_db postgres
+
+2. PowerShell 관리자권한 실행
+
+3. 방화벽 해제 
+New-NetFirewallRule -DisplayName "Allow Postgres K8s" -Direction Inbound -LocalPort 5432 -Protocol TCP -Action Allow
+
+4. 네트워크설정 개인으로 변경
